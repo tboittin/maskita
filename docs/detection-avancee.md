@@ -6,16 +6,56 @@ personnes, de lieux et d'établissements par un modèle local,
 version quantifiée, environ 111 Mo). La page par défaut (`index.html`) ne
 change pas : `connect-src 'none'`, aucune requête.
 
+Le modèle n'est ni dans le dépôt ni servi par le site. Une troisième page,
+`installer-modele.html`, le télécharge **directement depuis Hugging Face** dans
+le navigateur de l'utilisateur, une seule fois. Voir « Installation du modèle ».
+
 ## Lancer en local
 
 ```bash
 pnpm install
-pnpm modele      # télécharge le modèle dans public/modeles/ et le moteur WebAssembly dans public/ort/
+pnpm moteur      # copie le moteur WebAssembly dans public/ort/
 pnpm dev         # puis ouvrir http://localhost:5173/ner.html
 ```
 
-Les dossiers `public/modeles/` et `public/ort/` sont ignorés par git : le
-fichier du modèle dépasse la limite de 100 Mo de GitHub.
+Le dossier `public/ort/` est ignoré par git. Au premier passage, `ner.html`
+renvoie vers `installer-modele.html` pour installer le modèle.
+
+## Installation du modèle
+
+Trois pages, trois règles de sécurité :
+
+| Page | Reçoit un document ? | Peut contacter |
+|---|---|---|
+| `index.html` | oui | rien (`connect-src 'none'`) |
+| `ner.html` | oui | le site seulement (`connect-src 'self'`) |
+| `installer-modele.html` | **jamais** | le site, `huggingface.co` et `*.hf.co` |
+
+1. `ner.html` regarde si le modèle est rangé dans le navigateur (Cache API,
+   stockage `maskita-modele-ner-v1`). Sinon elle affiche un lien vers
+   `installer-modele.html`.
+2. `installer-modele.html` télécharge les cinq fichiers depuis Hugging Face
+   (`src/installation/installer.ts`), sans cookie ni adresse de provenance.
+   Chaque fichier n'est rangé qu'après vérification de sa taille et de son
+   empreinte SHA-256. Un fichier différent est refusé.
+3. De retour sur `ner.html`, le Web Worker relit le modèle dans le stockage
+   (`cacheVerifie` dans `src/ner/modele.ts`) et **revérifie les empreintes à
+   chaque chargement**. Un fichier abîmé est supprimé et la page redemande
+   l'installation.
+
+Pourquoi deux pages : un document n'existe qu'en mémoire, dans la page où il
+est déposé. La page qui peut joindre Hugging Face n'en voit donc jamais, et la
+page qui en voit ne peut pas joindre Hugging Face, même si une bibliothèque
+était piégée. Les deux pages ne partagent que le stockage du modèle.
+
+Limites connues :
+
+- Hugging Face voit l'adresse IP de la personne qui installe le modèle.
+- Si Hugging Face est indisponible, retire le modèle ou change ses serveurs de
+  distribution hors de `*.hf.co`, l'installation échoue avec un message. Les
+  navigateurs où le modèle est déjà installé ne sont pas touchés.
+- Le navigateur peut vider son stockage (Safari après quelques semaines sans
+  visite, navigation privée) : il faut alors réinstaller.
 
 ## Compatibilité des navigateurs
 
@@ -36,42 +76,44 @@ gamme, réseaux d'entreprise qui filtrent les gros fichiers binaires.
 
 ## Vérification du modèle
 
-`scripts/telecharger-modele.sh` télécharge une **version figée** du modèle
-(commit `8e19882…` du dépôt Hugging Face, pas `main`), puis vérifie l'empreinte
-SHA-256 de chaque fichier avec `scripts/modele.sha256`. Si une empreinte ne
-correspond pas, le script supprime les fichiers et échoue : la construction
-Vercel échoue aussi, et rien n'est mis en ligne. L'empreinte du fichier ONNX
-est celle que publie Hugging Face. Le moteur WebAssembly vient de npm, vérifié
-par `pnpm-lock.yaml`.
+`src/ner/modele.ts` fixe une **version figée** du modèle (`REVISION`, commit
+`8e19882…` du dépôt Hugging Face, pas `main`) et, pour chaque fichier, sa
+taille et son empreinte SHA-256. L'empreinte du fichier ONNX est celle que
+publie Hugging Face. Le moteur WebAssembly vient de npm, vérifié par
+`pnpm-lock.yaml`, et reste servi par le site.
 
-Pour changer de version du modèle : mettre à jour `REVISION` dans le script
-et les empreintes dans `scripts/modele.sha256`.
+Pour changer de version du modèle : mettre à jour `REVISION`, les empreintes
+et les tailles dans `src/ner/modele.ts`. Si le format de rangement change,
+changer aussi `NOM_STOCKAGE`.
 
 ## Tests
 
-- Tests unitaires (`pnpm test`) : le regroupement des entités, le hook et le
-  panneau de suggestions sont testés sans le modèle.
-- Tests e2e (`e2e/detection-avancee.spec.ts`) : deux tests tournent toujours
-  (CSP des deux pages, aucun téléchargement avant le clic). Le troisième, le
-  parcours complet avec le vrai modèle, **est sauté si le modèle est absent**
-  de `public/modeles/`. Playwright l'affiche alors comme « skipped ».
-  Pour le lancer : `pnpm modele` une fois, puis `pnpm test:e2e`.
+- Tests unitaires (`pnpm test`) : description et vérification du modèle,
+  installation (fichier modifié, tronqué, trop gros, panne réseau, stockage
+  plein), page d'installation, hook, panneaux, regroupement des entités.
+- Tests e2e (`e2e/installation-modele.spec.ts`), toujours lancés, avec
+  Hugging Face simulé : CSP de la page d'installation, envoi vers un autre
+  site bloqué, `ner.html` incapable de joindre Hugging Face, fichier modifié
+  refusé, panne signalée.
+- Parcours complet avec le **vrai** Hugging Face (111 Mo téléchargés), sauté
+  par défaut : `MODELE_E2E=1 pnpm test:e2e`. Il installe le modèle, vérifie
+  que seuls `huggingface.co` et `*.hf.co` ont été contactés, lance une
+  détection sans aucune requête externe, puis abîme un fichier du stockage et
+  vérifie qu'il est rejeté.
 
 ## En ligne (Vercel)
 
 Vercel lance le script `vercel-build` de `package.json` à la place de
-`build` : il télécharge le modèle depuis Hugging Face **pendant la
-construction**, puis construit le site. Le modèle est donc servi par
-maskita.vercel.app lui-même, et la page ne contacte que son propre domaine.
+`build` : il copie le moteur WebAssembly, puis construit le site. Le modèle
+ne passe plus par Vercel, ni à la construction ni au téléchargement.
 
 ## Fonctionnement
 
-1. L'utilisateur clique sur « Activer la détection avancée ». Avant ce clic,
-   aucun fichier n'est téléchargé.
-2. Un Web Worker (`src/ner/worker.ts`) charge le modèle depuis `/modeles/` du
-   site (`env.allowRemoteModels = false` : jamais depuis Hugging Face) et le
-   moteur WebAssembly depuis `/ort/` (jamais depuis un CDN). Le navigateur garde
-   le modèle en cache.
+1. Le modèle installé, l'utilisateur clique sur « Activer la détection
+   avancée ». Avant ce clic, rien n'est chargé.
+2. Un Web Worker (`src/ner/worker.ts`) relit le modèle dans le stockage du
+   navigateur (`env.allowRemoteModels = false` : jamais depuis Hugging Face)
+   et charge le moteur WebAssembly depuis `/ort/` (jamais depuis un CDN).
 3. À l'analyse, le texte est découpé par paragraphes, et les paragraphes longs
    en morceaux d'au plus 1 000 caractères (CamemBERT lit au plus 512 jetons).
 4. Les jetons renvoyés par le modèle sont replacés dans le texte et regroupés
@@ -102,3 +144,10 @@ nom fixé dans `vite.config.ts`). Le worker ne peut ainsi contacter que le site
 lui-même, même si le code de transformers.js tentait d'appeler Hugging Face ou
 un CDN.
 
+## CSP de `installer-modele.html`
+
+`connect-src 'self' https://huggingface.co https://*.hf.co`, `script-src
+'self'` (pas de WebAssembly), `worker-src 'none'`, `form-action 'none'`.
+La même règle est envoyée en en-tête HTTP par `vercel.json`, avec
+`Referrer-Policy: no-referrer`. Hugging Face redirige le gros fichier vers un
+serveur de distribution (aujourd'hui `us.aws.cdn.hf.co`) : d'où `*.hf.co`.

@@ -10,3 +10,6 @@ export type MessageDuWorker =
   | { type: 'pret'; dureeMs: number }
   | { type: 'resultat'; id: number; entites: EntiteNer[]; morceaux: number; dureeMs: number }
   | { type: 'erreur'; id?: number; message: string };
+
+/** Message d'erreur du worker quand le modèle n'est pas (ou plus) dans le stockage local. */
+export const MODELE_ABSENT = 'modele-absent';

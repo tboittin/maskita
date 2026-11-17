@@ -32,8 +32,8 @@ interface AppProps {
 function AppInterieur({ detectionAvancee = false }: AppProps) {
   const { t, langue, basculer } = useLangue();
   // MSK-004 — le hook ne crée le Web Worker qu'au clic sur « Activer » :
-  // sur la page par défaut, il reste inerte (aucune requête).
-  const ner = useDetectionAvancee();
+  // sur la page par défaut, il reste inerte (aucune requête, aucune lecture).
+  const ner = useDetectionAvancee(undefined, undefined, undefined, detectionAvancee);
   const [suggestions, setSuggestions] = useState<Detection[] | undefined>(undefined);
   const [analyseEnCours, setAnalyseEnCours] = useState(false);
   const [onglet, setOnglet] = useState<Onglet>('pseudonymiser');

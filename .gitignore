@@ -44,6 +44,5 @@ EXPERIENCE.MD
 
 # Suivi de progression
 PROGRESS.MD
-# MSK-004 — modèle NER et moteur WebAssembly (scripts/telecharger-modele.sh)
-public/modeles/
+# MSK-004 — moteur WebAssembly (scripts/copier-moteur.sh)
 public/ort/

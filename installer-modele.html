@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Maskita — Installer le modèle de détection avancée</title>
+    <!--
+      CSP propre à cette page, la seule de Maskita qui contacte un autre site.
+      - connect-src : Hugging Face et ses serveurs de distribution (*.hf.co),
+        pour télécharger le modèle, et rien d'autre ;
+      - pas de WebAssembly, pas de Web Worker : la page ne fait que télécharger,
+        vérifier les empreintes et ranger le modèle dans le navigateur.
+      Cette page ne reçoit jamais de document. ner.html, qui en reçoit, garde
+      connect-src 'self' et relit le modèle dans le stockage local.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="
+      default-src 'self';
+      script-src 'self';
+      worker-src 'none';
+      style-src 'self' 'unsafe-inline';
+      connect-src 'self' https://huggingface.co https://*.hf.co;
+      img-src 'self' data:;
+      font-src 'self';
+      form-action 'none';
+      base-uri 'self';
+    ">
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/installation/main.tsx"></script>
+  </body>
+</html>

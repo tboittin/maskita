@@ -4,21 +4,28 @@
  *
  * Charge CamemBERT-NER (Xenova/camembert-ner, quantifié) avec
  * @huggingface/transformers et analyse le texte morceau par morceau, sans
- * bloquer l'interface. Tout vient du site lui-même :
- *  - le modèle depuis /modeles/ (allowRemoteModels = false : jamais Hugging Face) ;
- *  - le moteur WebAssembly depuis /ort/ (jamais un CDN).
- * Après le premier chargement, le navigateur garde le modèle en cache (Cache API).
+ * bloquer l'interface. Aucune requête ne sort du site :
+ *  - le modèle est relu dans le stockage local du navigateur, où la page
+ *    installer-modele.html l'a rangé (allowRemoteModels = false : le worker
+ *    ne contacte jamais Hugging Face), et ses empreintes sont revérifiées ;
+ *  - le moteur WebAssembly vient de /ort/ (jamais un CDN).
  */
 import { pipeline, env, type TokenClassificationPipeline } from '@huggingface/transformers';
 import { decouperTexte, regrouperEntites, type EntiteNer, type JetonNer } from './regroupement';
 import type { MessageVersWorker, MessageDuWorker } from './messages';
 import { cheminsLocaux } from './compatibilite';
+import { DOSSIER_MODELES, MODELE, cacheVerifie, modeleInstalle, type Stockages } from './modele';
+import { MODELE_ABSENT } from './messages';
 
-export const MODELE = 'Xenova/camembert-ner';
+const stockages = caches as unknown as Stockages;
 
 env.allowRemoteModels = false;
 env.allowLocalModels = true;
-env.localModelPath = '/modeles/';
+env.localModelPath = DOSSIER_MODELES;
+// Le modèle ne vient que du stockage local, empreintes vérifiées à la lecture.
+env.useBrowserCache = false;
+env.useCustomCache = true;
+env.customCache = cacheVerifie(stockages);
 // Moteur WebAssembly servi par le site : voir cheminsLocaux (compatibilite.ts).
 if (env.backends.onnx?.wasm) {
   env.backends.onnx.wasm.wasmPaths = cheminsLocaux(env.backends.onnx.wasm.wasmPaths);
@@ -33,20 +40,25 @@ function envoyer(message: MessageDuWorker) {
 function charger(): Promise<TokenClassificationPipeline> {
   if (!ner) {
     const debut = performance.now();
-    ner = (pipeline('token-classification', MODELE, {
+    ner = modeleInstalle(stockages).then(installe => {
+      if (!installe) throw new Error(MODELE_ABSENT);
+      return pipeline('token-classification', MODELE, {
       dtype: 'q8',
       progress_callback: (p: { status: string; file?: string; loaded?: number; total?: number }) => {
         if (p.status === 'progress' && p.file && p.total) {
           envoyer({ type: 'progression', fichier: p.file, charge: p.loaded ?? 0, total: p.total });
         }
       },
-    }) as Promise<TokenClassificationPipeline>).then(
+      }) as Promise<TokenClassificationPipeline>;
+    }).then(
       (pipe) => {
         envoyer({ type: 'pret', dureeMs: Math.round(performance.now() - debut) });
         return pipe;
       },
-      (err: unknown) => {
+      async (err: unknown) => {
         ner = null;
+        // Un fichier abîmé a été supprimé à la lecture : le modèle est à réinstaller.
+        if (!(await modeleInstalle(stockages).catch(() => true))) throw new Error(MODELE_ABSENT);
         throw err;
       },
     );

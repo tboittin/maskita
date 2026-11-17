@@ -7,8 +7,9 @@
     <title>Maskita — Détection avancée (expérimental)</title>
     <!--
       MSK-004 — CSP propre à cette page. Par rapport à index.html :
-      - connect-src 'self' : la page peut télécharger le modèle depuis ce
-        site (/modeles/), et uniquement depuis ce site ;
+      - connect-src 'self' : la page ne contacte que ce site (moteur
+        WebAssembly). Le modèle est relu dans le stockage du navigateur,
+        où installer-modele.html l'a rangé ;
       - 'wasm-unsafe-eval' : nécessaire pour exécuter le moteur WebAssembly ;
       - worker-src 'self' blob: : le Web Worker et le moteur WebAssembly
         (chargé en blob: pour le cache).

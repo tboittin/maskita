@@ -15,11 +15,13 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // MSK-004 — deux pages : index.html (sans aucune requête) et
-      // ner.html (détection avancée, modèle chargé depuis le site).
+      // Trois pages : index.html (sans aucune requête), ner.html (détection
+      // avancée, modèle relu dans le navigateur) et installer-modele.html
+      // (seule page qui contacte Hugging Face, pour installer le modèle).
       input: {
         main: resolve(__dirname, 'index.html'),
         ner: resolve(__dirname, 'ner.html'),
+        installation: resolve(__dirname, 'installer-modele.html'),
       },
     },
   },
