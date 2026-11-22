@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Maskita — Pseudonymisez vos documents localement</title>
+    <title>Maskita — Pseudonymiser un rapport avant de l'envoyer à une IA</title>
     <meta http-equiv="Content-Security-Policy" content="
       default-src 'self';
       script-src 'self';
@@ -15,7 +15,23 @@
       form-action 'none';
       base-uri 'self';
     ">
-    <meta name="description" content="Pseudonymisation et restauration de documents .docx, .md et .txt dans le navigateur. Aucun serveur, open source." />
+    <meta name="description" content="Maskita remplace les noms, dates et adresses d'un rapport (.docx, .md, .txt) par des pseudos avant de l'envoyer à ChatGPT, Claude ou Mistral, puis restaure le texte. Tout reste dans votre navigateur : gratuit, open source, pensé pour les psychologues." />
+    <link rel="canonical" href="https://maskita.vercel.app/" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Maskita",
+        "url": "https://maskita.vercel.app/",
+        "description": "Pseudonymisation et restauration de rapports (.docx, .md, .txt) dans le navigateur, avant de les confier à une IA. Aucune donnée n'est envoyée.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Navigateur web",
+        "inLanguage": ["fr", "en"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+        "codeRepository": "https://github.com/tboittin/maskita"
+      }
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://maskita.vercel.app/" />
     <meta property="og:title" content="Maskita — Pseudonymisez vos documents localement avant de les confier à une IA" />
@@ -30,6 +46,11 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Maskita — pseudonymiser un rapport avant de l'envoyer à une IA</h1>
+      <p>Maskita remplace les noms, dates, adresses et numéros d'un rapport (.docx, .md, .txt) par des pseudos comme [PERSONNE_1], vous laisse l'envoyer à ChatGPT, Claude ou Mistral, puis restaure les vraies valeurs dans la réponse. Tout se passe dans votre navigateur : aucun fichier n'est envoyé. Gratuit et open source.</p>
+      <p>Maskita a besoin de JavaScript pour fonctionner.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,0 +1,6 @@
+# Maskita — tout le site peut être exploré.
+# ner.html (détection avancée, expérimentale) porte sa propre balise noindex.
+User-agent: *
+Allow: /
+
+Sitemap: https://maskita.vercel.app/sitemap.xml
