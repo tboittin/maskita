@@ -15,7 +15,7 @@ export const fr = {
   'app.succes': 'Fichiers téléchargés avec succès ✓',
   'app.warning.titre': 'Nom de fichier sensible',
   'app.warning.message': (vals: string, nom: string) =>
-    `Le nom du fichier contient des données sensibles (valeurs ou tags) : ${vals}.\n\nFichier concerné : ${nom}\n\nRisque : le nom du fichier téléchargé pourrait fuiter des informations personnelles.\n\nConseil : renommez le fichier source avant de le traiter.\n\nVoulez-vous télécharger quand même ?`,
+    `Le nom du fichier contient des données sensibles (valeurs ou tags) : ${vals}.\n\nFichier concerné : ${nom}\n\nRisque : le nom du fichier téléchargé pourrait fuiter des informations personnelles.\n\nConseil : modifiez le nom dans le champ ci-dessus avant de télécharger.`,
   'app.warning.confirmer': 'Télécharger quand même',
   'app.warning.annuler': 'Annuler',
 
@@ -139,7 +139,7 @@ export const fr = {
 
   /* MSK-004 — détection avancée (page ner.html) */
   'ner.titre': 'Détection avancée des noms (expérimental)',
-  'ner.description': "Un modèle d'intelligence artificielle (CamemBERT-NER, 111 Mo) repère les noms de personnes, de lieux et d'établissements. Il est téléchargé depuis ce site une seule fois, puis tourne dans votre navigateur : votre document ne quitte jamais votre ordinateur.",
+  'ner.description': "Un modèle d'analyse sémantique (CamemBERT-NER, 111 Mo) repère dans votre texte les noms de personnes, de lieux et d'établissements. Il est téléchargé depuis ce site une seule fois, puis fonctionne dans votre navigateur : votre document ne quitte jamais votre ordinateur.",
   'ner.bouton.activer': 'Activer la détection avancée (111 Mo)',
   'ner.chargement': (p: number) => `Téléchargement du modèle… ${p} %`,
   'ner.pret': 'Modèle prêt. Les noms trouvés seront proposés à la vérification.',
@@ -154,7 +154,7 @@ export const fr = {
   'ner.lien.retour': '← Revenir à Maskita sans téléchargement',
   'ner.analyse': 'Recherche des noms…',
   'ner.suggestions.titre': (n: number) => `Suggestions de la détection avancée (${n})`,
-  'ner.suggestions.aide': 'Rien n’est ajouté sans votre accord. Acceptez les vrais noms, ignorez le reste, et vérifiez le texte : le modèle peut en rater.',
+  'ner.suggestions.aide': 'Rien n’est ajouté sans votre accord. Acceptez les noms à masquer, ignorez le reste (noms de tests, d’auteurs…), puis relisez le texte : le modèle peut en oublier, surtout les prénoms seuls.',
   'ner.suggestions.accepter': 'Accepter',
   'ner.suggestions.ignorer': 'Ignorer',
   'ner.suggestions.toutAccepter': 'Tout accepter',
