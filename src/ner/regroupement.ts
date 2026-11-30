@@ -127,6 +127,20 @@ export function alignerJetons(
   return positions;
 }
 
+/**
+ * Ramène l'étiquette d'un jeton au format de CamemBERT-NER (`B-`/`I-` +
+ * PER, LOC, ORG ou MISC), pour un modèle qui en utilise d'autres.
+ * Format BILOU : `B-` et `U-` (mot seul) ouvrent une entité, `I-` et `L-`
+ * (dernier mot) la prolongent. Une étiquette sans correspondance devient `O`.
+ */
+export function normaliserEtiquette(entity: string, correspondance?: Readonly<Record<string, EtiquetteNer>>): string {
+  if (!correspondance) return entity;
+  const m = entity.match(/^(?:([BILU])-)?(.+)$/);
+  const etiquette = m ? correspondance[m[2]] : undefined;
+  if (!m || !etiquette) return 'O';
+  return `${m[1] === 'B' || m[1] === 'U' ? 'B' : 'I'}-${etiquette}`;
+}
+
 function etiquetteDe(entity: string): EtiquetteNer | null {
   const e = entity.replace(/^[BI]-/, '');
   return e === 'PER' || e === 'LOC' || e === 'ORG' || e === 'MISC' ? e : null;

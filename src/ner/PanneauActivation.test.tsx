@@ -5,16 +5,38 @@ import type { DetectionAvancee, EtatDetectionAvancee } from './useDetectionAvanc
 import { renderAvecI18n } from '../test/renderAvecI18n';
 
 const detection = (etat: EtatDetectionAvancee, plus: Partial<DetectionAvancee> = {}): DetectionAvancee => ({
-  etat, progression: 0, erreur: null, compatibilite: { ok: true, memoireFaible: false },
-  activer: vi.fn(), analyser: vi.fn(), ...plus,
+  etat, langue: 'fr', origineLangue: 'interface', installes: [], progression: 0, erreur: null,
+  compatibilite: { ok: true, memoireFaible: false },
+  activer: vi.fn(), choisirLangue: vi.fn(), analyser: vi.fn(), ...plus,
 });
 
 describe('PanneauActivation', () => {
   it('renvoie vers la page d’installation quand le modèle est absent', () => {
     renderAvecI18n(<PanneauActivation detection={detection('absent')} />);
-    expect(screen.getByText(/Le modèle n'est pas encore installé/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Installer le modèle/ }).getAttribute('href')).toBe('/installer-modele.html');
+    expect(screen.getByText(/Le modèle pour les documents en français n'est pas encore installé/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Installer le modèle \(114 Mo/ }).getAttribute('href')).toBe('/installer-modele.html?langue=fr');
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('renvoie vers le modèle anglais pour un document en anglais', () => {
+    renderAvecI18n(<PanneauActivation detection={detection('absent', { langue: 'en', origineLangue: 'document' })} />);
+    expect(screen.getByText(/documents en anglais/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Installer le modèle \(109 Mo/ }).getAttribute('href')).toBe('/installer-modele.html?langue=en');
+  });
+
+  it('montre la langue du document, dit si elle a été détectée, et permet de la changer', () => {
+    const d = detection('inactif', { langue: 'en', origineLangue: 'document' });
+    renderAvecI18n(<PanneauActivation detection={d} />);
+    const choix = screen.getByRole('combobox', { name: 'Langue du document' }) as HTMLSelectElement;
+    expect(choix.value).toBe('en');
+    expect(screen.getByText(/Détectée dans le document/)).toBeTruthy();
+    fireEvent.change(choix, { target: { value: 'fr' } });
+    expect(d.choisirLangue).toHaveBeenCalledWith('fr', 'utilisateur');
+  });
+
+  it('ne dit pas « détectée » quand la langue vient de l’interface', () => {
+    renderAvecI18n(<PanneauActivation detection={detection('inactif')} />);
+    expect(screen.queryByText(/Détectée dans le document/)).toBeNull();
   });
 
   it('n’affiche ni bouton ni lien pendant la vérification', () => {

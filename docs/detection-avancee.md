@@ -1,10 +1,16 @@
 # Détection avancée des noms (prototype MSK-004)
 
 Seconde page, `ner.html`, qui ajoute à Maskita la détection des noms de
-personnes, de lieux et d'établissements par un modèle local,
-[CamemBERT-NER](https://huggingface.co/Xenova/camembert-ner) (licence MIT,
-version quantifiée, environ 111 Mo). La page par défaut (`index.html`) ne
-change pas : `connect-src 'none'`, aucune requête.
+personnes, de lieux et d'établissements par un modèle local. Il y a un modèle
+par langue de document (voir « Langue du document ») :
+
+| Langue | Modèle | Licence | Taille (quantifié) |
+|---|---|---|---|
+| français | [CamemBERT-NER](https://huggingface.co/Xenova/camembert-ner) | MIT | 114 Mo |
+| anglais | [deid-BERT i2b2](https://huggingface.co/onnx-community/deid_bert_i2b2-ONNX) (conversion ONNX de `obi/deid_bert_i2b2`) | MIT | 109 Mo |
+
+La page par défaut (`index.html`) ne change pas : `connect-src 'none'`,
+aucune requête.
 
 Le modèle n'est ni dans le dépôt ni servi par le site. Une troisième page,
 `installer-modele.html`, le télécharge **directement depuis Hugging Face** dans
@@ -21,6 +27,37 @@ pnpm dev         # puis ouvrir http://localhost:5173/ner.html
 Le dossier `public/ort/` est ignoré par git. Au premier passage, `ner.html`
 renvoie vers `installer-modele.html` pour installer le modèle.
 
+## Langue du document
+
+C'est la langue du **texte** qui compte, pas celle de l'interface : un
+rapport anglais lu par une interface française passe par le modèle anglais.
+
+- Au départ, la page prend la langue de l'interface.
+- Quand un document est déposé, `src/ner/langue.ts` compte les petits mots
+  les plus fréquents de chaque langue (articles, prépositions, pronoms). Si
+  une langue l'emporte nettement (au moins deux fois plus de mots, et au
+  moins cinq en tout), elle est choisie et la page l'indique (« Détectée dans
+  le document »). Sinon la langue ne change pas.
+- Un menu « Langue du document » permet toujours de corriger.
+- Si la détection est déjà activée, changer de langue charge l'autre modèle.
+  Le worker ne garde qu'un modèle en mémoire à la fois.
+- Si le modèle de la langue choisie n'est pas installé, la page renvoie vers
+  `installer-modele.html?langue=…`, qui le montre en premier.
+
+Le modèle anglais a été choisi le 30/11/2026 parmi quatre candidats, sur trois
+rapports fictifs en anglais (fichiers du projet, `tests/msk-en/`). Entraîné à
+dé-identifier des notes cliniques, il a trouvé toutes les personnes sans
+proposer de noms de tests (Beck, Rey, Wechsler, Boston). Le modèle généraliste
+`Xenova/bert-base-NER` trouvait autant de personnes mais proposait ces noms de
+tests. Point faible connu : il rate des lieux hors contexte médical (une
+autoroute, une ville citée en passant).
+
+Ses étiquettes sont au format BILOU (`B-`, `I-`, `L-`, `U-`) et propres au
+domaine médical. `normaliserEtiquette` (`src/ner/regroupement.ts`) les ramène
+à celles de CamemBERT-NER : PATIENT et STAFF → PER, LOC → LOC, HOSP et
+PATORG → ORG. Les autres (DATE, AGE, PHONE, ID, EMAIL…) sont ignorées : les
+règles de Maskita s'en chargent déjà.
+
 ## Installation du modèle
 
 Trois pages, trois règles de sécurité :
@@ -31,10 +68,13 @@ Trois pages, trois règles de sécurité :
 | `ner.html` | oui | le site seulement (`connect-src 'self'`) |
 | `installer-modele.html` | **jamais** | le site, `huggingface.co` et `*.hf.co` |
 
-1. `ner.html` regarde si le modèle est rangé dans le navigateur (Cache API,
-   stockage `maskita-modele-ner-v1`). Sinon elle affiche un lien vers
+1. `ner.html` regarde quels modèles sont rangés dans le navigateur (Cache API,
+   stockage `maskita-modele-ner-v1`, un dossier par modèle). Si celui de la
+   langue du document manque, elle affiche un lien vers
    `installer-modele.html`.
-2. `installer-modele.html` télécharge les cinq fichiers depuis Hugging Face
+2. `installer-modele.html` propose chaque modèle séparément : on n'installe
+   que celui de la langue de ses documents. Elle télécharge les cinq fichiers
+   du modèle depuis Hugging Face
    (`src/installation/installer.ts`), sans cookie ni adresse de provenance.
    Chaque fichier n'est rangé qu'après vérification de sa taille et de son
    empreinte SHA-256. Un fichier différent est refusé.
@@ -76,14 +116,17 @@ gamme, réseaux d'entreprise qui filtrent les gros fichiers binaires.
 
 ## Vérification du modèle
 
-`src/ner/modele.ts` fixe une **version figée** du modèle (`REVISION`, commit
-`8e19882…` du dépôt Hugging Face, pas `main`) et, pour chaque fichier, sa
-taille et son empreinte SHA-256. L'empreinte du fichier ONNX est celle que
-publie Hugging Face. Le moteur WebAssembly vient de npm, vérifié par
+`src/ner/modele.ts` décrit chaque modèle (`MODELE_FR`, `MODELE_EN`) avec une
+**version figée** (`revision`, commit du dépôt Hugging Face, pas `main` :
+`8e19882…` pour le français, `83055e3…` pour l'anglais) et, pour chaque
+fichier, sa taille et son empreinte SHA-256. L'empreinte du fichier ONNX est
+celle que publie Hugging Face. Le moteur WebAssembly vient de npm, vérifié par
 `pnpm-lock.yaml`, et reste servi par le site.
 
-Pour changer de version du modèle : mettre à jour `REVISION`, les empreintes
-et les tailles dans `src/ner/modele.ts`. Si le format de rangement change,
+Pour changer de version d'un modèle : mettre à jour `revision`, les
+empreintes et les tailles dans `src/ner/modele.ts`. Pour ajouter une langue :
+une nouvelle entrée dans `MODELES`, ses mots outils dans `src/ner/langue.ts`
+et ses textes dans `src/i18n`. Si le format de rangement change,
 changer aussi `NOM_STOCKAGE`.
 
 ## Tests
@@ -95,11 +138,14 @@ changer aussi `NOM_STOCKAGE`.
   Hugging Face simulé : CSP de la page d'installation, envoi vers un autre
   site bloqué, `ner.html` incapable de joindre Hugging Face, fichier modifié
   refusé, panne signalée.
-- Parcours complet avec le **vrai** Hugging Face (111 Mo téléchargés), sauté
-  par défaut : `MODELE_E2E=1 pnpm test:e2e`. Il installe le modèle, vérifie
-  que seuls `huggingface.co` et `*.hf.co` ont été contactés, lance une
-  détection sans aucune requête externe, puis abîme un fichier du stockage et
-  vérifie qu'il est rejeté.
+- `e2e/detection-avancee.spec.ts` vérifie aussi la détection de la langue
+  d'un document anglais et le menu de correction.
+- Parcours complet avec le **vrai** Hugging Face (2 × 110 Mo téléchargés),
+  sauté par défaut : `MODELE_E2E=1 pnpm test:e2e`. Il installe les deux
+  modèles, vérifie que seuls `huggingface.co` et `*.hf.co` ont été contactés,
+  lance une détection en français puis en anglais sans aucune requête
+  externe (le nom de test « Beck » n'est pas proposé), puis abîme un fichier
+  du stockage et vérifie qu'il est rejeté.
 
 ## En ligne (Vercel)
 
@@ -115,7 +161,8 @@ ne passe plus par Vercel, ni à la construction ni au téléchargement.
    navigateur (`env.allowRemoteModels = false` : jamais depuis Hugging Face)
    et charge le moteur WebAssembly depuis `/ort/` (jamais depuis un CDN).
 3. À l'analyse, le texte est découpé par paragraphes, et les paragraphes longs
-   en morceaux d'au plus 1 000 caractères (CamemBERT lit au plus 512 jetons).
+   en morceaux d'au plus 1 000 caractères (les deux modèles lisent au plus
+   512 jetons).
 4. Les jetons renvoyés par le modèle sont replacés dans le texte et regroupés
    en entités (`src/ner/regroupement.ts`). PER devient PERSONNE, LOC devient
    LIEU, ORG devient ETABLISSEMENT ; MISC est écarté, ainsi que les entités de
@@ -150,4 +197,5 @@ un CDN.
 'self'` (pas de WebAssembly), `worker-src 'none'`, `form-action 'none'`.
 La même règle est envoyée en en-tête HTTP par `vercel.json`, avec
 `Referrer-Policy: no-referrer`. Hugging Face redirige le gros fichier vers un
-serveur de distribution (aujourd'hui `us.aws.cdn.hf.co`) : d'où `*.hf.co`.
+serveur de distribution (vus : `us.aws.cdn.hf.co`, `us.gcp.cdn.hf.co`) :
+d'où `*.hf.co`.

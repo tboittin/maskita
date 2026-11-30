@@ -26,6 +26,12 @@ const TEXTE = [
   'Elle vit avec son frère Julien Lambert depuis mars.',
 ].join('\n');
 
+const TEXTE_ANGLAIS = [
+  'Patient: Emily Carter, seen at the clinic in Portland.',
+  '',
+  'She lives with her brother Daniel Carter. The Beck Anxiety Inventory score is 28.',
+].join('\n');
+
 /** Note toutes les requêtes qui sortent du site. */
 function suivreSorties(page: Page): string[] {
   const sorties: string[] = [];
@@ -43,7 +49,8 @@ test('la page d’installation a sa propre CSP et ne propose aucun dépôt de do
   expect(csp).toContain("connect-src 'self' https://huggingface.co https://*.hf.co;");
   expect(csp).toContain("script-src 'self';");
   expect(csp).toContain("worker-src 'none'");
-  await expect(page.getByRole('button', { name: 'Télécharger et installer le modèle' })).toBeVisible();
+  // Un bouton par modèle : français et anglais
+  await expect(page.getByRole('button', { name: 'Télécharger et installer le modèle' })).toHaveCount(2);
   await expect(page.locator('input[type=file]')).toHaveCount(0);
   // Rien n'est téléchargé avant le clic
   expect(sorties).toEqual([]);
@@ -64,10 +71,10 @@ test('ner.html ne peut pas contacter Hugging Face et renvoie vers l’installati
   const resultat = await page.evaluate(() =>
     fetch('https://huggingface.co/api/whoami', { method: 'POST', body: 'x' }).then(() => 'envoyé', () => 'bloqué'));
   expect(resultat).toBe('bloqué');
-  await expect(page.getByText("Le modèle n'est pas encore installé dans ce navigateur.")).toBeVisible();
+  await expect(page.getByText("Le modèle pour les documents en français n'est pas encore installé dans ce navigateur.")).toBeVisible();
   await expect(page.getByRole('button', { name: /Activer la détection avancée/ })).toHaveCount(0);
   await page.getByRole('link', { name: /Installer le modèle/ }).click();
-  await expect(page).toHaveURL(/\/installer-modele\.html$/);
+  await expect(page).toHaveURL(/\/installer-modele\.html\?langue=fr$/);
   expect(sorties).toEqual([]);
 });
 
@@ -76,7 +83,7 @@ test('un fichier modifié est refusé et rien n’est installé', async ({ page 
   await page.route('https://huggingface.co/**', r =>
     r.fulfill({ status: 200, headers: CORS, body: Buffer.alloc(941, 0x20) }));
   await page.goto('/installer-modele.html');
-  await page.getByRole('button', { name: 'Télécharger et installer le modèle' }).click();
+  await page.getByRole('button', { name: 'Télécharger et installer le modèle' }).first().click();
   await expect(page.getByText("Le fichier reçu n'est pas celui attendu.", { exact: false })).toBeVisible();
   expect(await clesStockees(page)).toEqual([]);
 });
@@ -84,7 +91,7 @@ test('un fichier modifié est refusé et rien n’est installé', async ({ page 
 test('une panne de Hugging Face est signalée et rien n’est installé', async ({ page }) => {
   await page.route('https://huggingface.co/**', r => r.fulfill({ status: 503, headers: CORS, body: '' }));
   await page.goto('/installer-modele.html');
-  await page.getByRole('button', { name: 'Télécharger et installer le modèle' }).click();
+  await page.getByRole('button', { name: 'Télécharger et installer le modèle' }).first().click();
   await expect(page.getByText('Le téléchargement a échoué.', { exact: false })).toBeVisible();
   expect(await clesStockees(page)).toEqual([]);
 });
@@ -95,22 +102,23 @@ test.describe('avec le vrai Hugging Face', () => {
   test.use(proxy ? { proxy: { server: proxy, bypass: 'localhost' }, ignoreHTTPSErrors: true } : {});
 
 test('parcours complet : installation, puis détection sans aucune requête externe', async ({ page }) => {
-  test.skip(!VRAI_MODELE, 'télécharge 111 Mo depuis Hugging Face : définir MODELE_E2E=1');
-  test.setTimeout(600_000);
+  test.skip(!VRAI_MODELE, 'télécharge 2 × 110 Mo depuis Hugging Face : définir MODELE_E2E=1');
+  test.setTimeout(900_000);
   const versHuggingFace = suivreSorties(page);
   await page.goto('/installer-modele.html');
-  await page.getByRole('button', { name: 'Télécharger et installer le modèle' }).click();
-  await expect(page.getByText('Modèle installé dans ce navigateur.')).toBeVisible({ timeout: 400_000 });
+  const installer = page.getByRole('button', { name: 'Télécharger et installer le modèle' });
+  await installer.first().click();
+  await expect(page.getByText('Modèle installé dans ce navigateur.')).toHaveCount(1, { timeout: 400_000 });
+  await installer.click();
+  await expect(page.getByText('Modèle installé dans ce navigateur.')).toHaveCount(2, { timeout: 400_000 });
   // Seuls Hugging Face et ses serveurs de distribution ont été contactés
-  expect(versHuggingFace.length).toBeGreaterThanOrEqual(5);
+  expect(versHuggingFace.length).toBeGreaterThanOrEqual(10);
   expect(versHuggingFace.filter(u => !HOTE_HF.test(u))).toEqual([]);
+  const fichiers = ['config.json', 'onnx/model_quantized.onnx', 'special_tokens_map.json', 'tokenizer.json', 'tokenizer_config.json'];
   expect((await clesStockees(page)).sort()).toEqual([
-    '/modeles/Xenova/camembert-ner/config.json',
-    '/modeles/Xenova/camembert-ner/onnx/model_quantized.onnx',
-    '/modeles/Xenova/camembert-ner/special_tokens_map.json',
-    '/modeles/Xenova/camembert-ner/tokenizer.json',
-    '/modeles/Xenova/camembert-ner/tokenizer_config.json',
-  ]);
+    ...fichiers.map(f => `/modeles/Xenova/camembert-ner/${f}`),
+    ...fichiers.map(f => `/modeles/onnx-community/deid_bert_i2b2-ONNX/${f}`),
+  ].sort());
 
   // À partir d'ici, plus aucune requête ne doit sortir du site
   await page.getByRole('link', { name: /Aller à la détection avancée/ }).click();
@@ -129,6 +137,20 @@ test('parcours complet : installation, puis détection sans aucune requête exte
   await expect(page.getByText('[PERSONNE]')).toHaveCount(0);
   await accepter.click();
   await expect(page.getByText('[PERSONNE]').first()).toBeVisible();
+
+  // Document en anglais : la langue est détectée et le modèle anglais prend le relais
+  await page.goto('/ner.html');
+  await page.locator('input[type=file][accept=".docx,.txt,.md"]').setInputFiles({
+    name: 'report.md', mimeType: 'text/markdown', buffer: Buffer.from(TEXTE_ANGLAIS),
+  });
+  await expect(page.getByRole('combobox', { name: 'Langue du document' })).toHaveValue('en');
+  await expect(page.getByText(/Détectée dans le document/)).toBeVisible();
+  await page.getByRole('button', { name: /Activer la détection avancée/ }).click();
+  await expect(page.getByText(/Modèle prêt/)).toBeVisible({ timeout: 150_000 });
+  await page.getByRole('button', { name: "Lancer l'analyse" }).click();
+  await expect(page.getByRole('button', { name: 'Accepter Emily Carter' })).toBeVisible({ timeout: 60_000 });
+  // Le nom d'un test psychométrique n'est pas proposé
+  await expect(page.getByRole('button', { name: /Accepter Beck/ })).toHaveCount(0);
   expect(sorties).toEqual([]);
   // Le modèle vient du stockage du navigateur, pas du site
   expect(versModeles).toEqual([]);
@@ -140,6 +162,6 @@ test('parcours complet : installation, puis détection sans aucune requête exte
   });
   await page.reload();
   await page.getByRole('button', { name: /Activer la détection avancée/ }).click();
-  await expect(page.getByText("Le modèle n'est pas encore installé dans ce navigateur.")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/n'est pas encore installé dans ce navigateur/)).toBeVisible({ timeout: 60_000 });
 });
 });

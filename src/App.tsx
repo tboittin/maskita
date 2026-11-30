@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { FileDropZone } from './components/FileDropZone';
 import { EcranRevue } from './components/EcranRevue';
 import { EcranRestauration } from './components/EcranRestauration';
@@ -12,6 +12,7 @@ import { I18nProvider, useLangue } from './i18n/context';
 import { type EtapeRestauration } from './hooks/useRestauration';
 import { type Detection } from './utils/regex';
 import { useDetectionAvancee } from './ner/useDetectionAvancee';
+import { detecterLangue } from './ner/langue';
 import { PanneauActivation } from './ner/PanneauActivation';
 import {
   Bouton,
@@ -33,7 +34,7 @@ function AppInterieur({ detectionAvancee = false }: AppProps) {
   const { t, langue, basculer } = useLangue();
   // MSK-004 — le hook ne crée le Web Worker qu'au clic sur « Activer » :
   // sur la page par défaut, il reste inerte (aucune requête, aucune lecture).
-  const ner = useDetectionAvancee(undefined, undefined, undefined, detectionAvancee);
+  const ner = useDetectionAvancee(undefined, undefined, undefined, detectionAvancee, langue);
   const [suggestions, setSuggestions] = useState<Detection[] | undefined>(undefined);
   const [analyseEnCours, setAnalyseEnCours] = useState(false);
   const [onglet, setOnglet] = useState<Onglet>('pseudonymiser');
@@ -75,6 +76,17 @@ function AppInterieur({ detectionAvancee = false }: AppProps) {
       setAnalysePrete(true);
     }
   }, [texte]);
+
+  // Détection avancée : le modèle suit la langue du document, pas celle de l'interface.
+  // Une seule fois par document : l'utilisateur peut ensuite corriger.
+  const texteDejaVu = useRef<string | null>(null);
+  const choisirLangueNer = ner.choisirLangue;
+  useEffect(() => {
+    if (!detectionAvancee || texte === null || texte === texteDejaVu.current) return;
+    texteDejaVu.current = texte;
+    const { langue: langueTexte, sure } = detecterLangue(texte, langue);
+    if (sure) choisirLangueNer(langueTexte, 'document');
+  }, [texte, detectionAvancee, choisirLangueNer, langue]);
 
   const handleLancerAnalyse = useCallback(async () => {
     if (texte === null) return;

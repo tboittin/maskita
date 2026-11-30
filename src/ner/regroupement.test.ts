@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   alignerJetons,
   decouperTexte,
+  normaliserEtiquette,
   regrouperEntites,
   versDetections,
   type JetonNer,
@@ -157,5 +158,50 @@ describe('versDetections', () => {
   it('accepte un seuil personnalisé', () => {
     const d = versDetections([{ ...base, valeur: 'lambert', etiquette: 'PER', score: 0.4 }], 0.3);
     expect(d).toHaveLength(1);
+  });
+});
+
+describe('normaliserEtiquette (modèle anglais, format BILOU)', () => {
+  const correspondance = { PATIENT: 'PER', STAFF: 'PER', LOC: 'LOC', HOSP: 'ORG' } as const;
+
+  it('laisse les étiquettes telles quelles sans correspondance (CamemBERT-NER)', () => {
+    expect(normaliserEtiquette('I-PER')).toBe('I-PER');
+    expect(normaliserEtiquette('O')).toBe('O');
+  });
+
+  it('B- et U- ouvrent une entité, I- et L- la prolongent', () => {
+    expect(normaliserEtiquette('B-PATIENT', correspondance)).toBe('B-PER');
+    expect(normaliserEtiquette('U-STAFF', correspondance)).toBe('B-PER');
+    expect(normaliserEtiquette('I-HOSP', correspondance)).toBe('I-ORG');
+    expect(normaliserEtiquette('L-LOC', correspondance)).toBe('I-LOC');
+  });
+
+  it('ignore les étiquettes que les règles de Maskita couvrent déjà', () => {
+    expect(normaliserEtiquette('U-DATE', correspondance)).toBe('O');
+    expect(normaliserEtiquette('B-PHONE', correspondance)).toBe('O');
+    expect(normaliserEtiquette('O', correspondance)).toBe('O');
+  });
+
+  it('regroupe « Emily Carter » puis « Lily » en deux personnes distinctes', () => {
+    const texte = 'Emily Carter and Lily';
+    const jetons = [
+      { entity: 'B-PATIENT', score: 0.99, word: 'Emily' },
+      { entity: 'L-PATIENT', score: 0.99, word: 'Carter' },
+      { entity: 'O', score: 0.99, word: 'and' },
+      { entity: 'U-PATIENT', score: 0.98, word: 'Lily' },
+    ].map(j => ({ ...j, entity: normaliserEtiquette(j.entity, correspondance) }));
+    expect(regrouperEntites({ texte, decalage: 0 }, jetons).map(e => [e.valeur, e.etiquette])).toEqual([
+      ['Emily Carter', 'PER'],
+      ['Lily', 'PER'],
+    ]);
+  });
+
+  it('coupe deux personnes accolées (U- suivi de U-)', () => {
+    const texte = 'Noah Lily';
+    const jetons = [
+      { entity: 'U-PATIENT', score: 0.9, word: 'Noah' },
+      { entity: 'U-PATIENT', score: 0.9, word: 'Lily' },
+    ].map(j => ({ ...j, entity: normaliserEtiquette(j.entity, correspondance) }));
+    expect(regrouperEntites({ texte, decalage: 0 }, jetons).map(e => e.valeur)).toEqual(['Noah', 'Lily']);
   });
 });
