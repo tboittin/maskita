@@ -51,7 +51,7 @@ export function verifierCompatibilite(envt: Environnement = globalThis as Enviro
  * variante adaptée au navigateur (« asyncify » en général, la variante simple
  * pour Safari < 26) et pointe vers un CDN : on garde son choix de fichier,
  * mais on remplace le CDN par /ort/ (les deux variantes y sont copiées par
- * scripts/telecharger-modele.sh).
+ * scripts/copier-moteur.sh).
  */
 export function cheminsLocaux(chemins: unknown): { mjs: string; wasm: string } {
   const nom = (url: unknown, defaut: string) =>

@@ -1,6 +1,7 @@
 /**
  * MSK-004 — Panneau d'activation de la détection avancée (écran de dépôt).
- * Rien n'est téléchargé tant que l'utilisateur n'a pas cliqué.
+ * Si le modèle n'est pas installé, renvoie vers installer-modele.html :
+ * cette page-ci ne télécharge jamais rien hors du site.
  */
 import { Bouton, Panneau } from '@khaleeno/maskita-design-system';
 import { useLangue } from '../i18n/context';
@@ -22,6 +23,12 @@ export function PanneauActivation({ detection }: { detection: DetectionAvancee }
         )}
         {compatibilite.ok && compatibilite.memoireFaible && etat === 'inactif' && (
           <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--couleur-texte-secondaire)' }}>{t('ner.memoireFaible')}</p>
+        )}
+        {etat === 'absent' && (
+          <p style={{ margin: 0, fontSize: '0.875rem' }}>
+            {t('ner.absent')}{' '}
+            <a href="/installer-modele.html" style={{ color: 'var(--couleur-primaire)' }}>{t('ner.lien.installer')}</a>
+          </p>
         )}
         {(etat === 'inactif' || etat === 'erreur') && (
           <div>
