@@ -141,7 +141,7 @@ export const en: Dictionnaire = {
 
   /* MSK-004 — advanced detection (ner.html page) */
   'ner.titre': 'Advanced name detection (experimental)',
-  'ner.description': 'An AI model (CamemBERT-NER, 111 MB) finds names of people, places and organisations. It is downloaded from this site once, then runs in your browser: your document never leaves your computer.',
+  'ner.description': 'A semantic analysis model (CamemBERT-NER, 111 MB) finds names of people, places and organisations in your text. It is downloaded from this site once, then runs in your browser: your document never leaves your computer.',
   'ner.bouton.activer': 'Enable advanced detection (111 MB)',
   'ner.chargement': (p: number) => `Downloading the model… ${p}%`,
   'ner.pret': 'Model ready. The names found will be suggested for review.',
@@ -156,7 +156,7 @@ export const en: Dictionnaire = {
   'ner.lien.retour': '← Back to Maskita without download',
   'ner.analyse': 'Looking for names…',
   'ner.suggestions.titre': (n: number) => `Advanced detection suggestions (${n})`,
-  'ner.suggestions.aide': 'Nothing is added without your consent. Accept real names, ignore the rest, and check the text: the model can miss some.',
+  'ner.suggestions.aide': 'Nothing is added without your consent. Accept the names to mask, ignore the rest (test names, authors…), then reread the text: the model can miss some, especially first names on their own.',
   'ner.suggestions.accepter': 'Accept',
   'ner.suggestions.ignorer': 'Ignore',
   'ner.suggestions.toutAccepter': 'Accept all',
