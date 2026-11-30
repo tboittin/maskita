@@ -1,5 +1,5 @@
 /**
- * Installation du modèle de la détection avancée (page installer-modele.html).
+ * Installation d'un modèle de la détection avancée (page installer-modele.html).
  *
  * Télécharge chaque fichier depuis Hugging Face (version figée), vérifie sa
  * taille et son empreinte SHA-256, et ne le range dans le stockage local
@@ -7,14 +7,12 @@
  * enregistré.
  */
 import {
-  FICHIERS,
   NOM_STOCKAGE,
-  MODELE,
-  REVISION,
-  TAILLE_TOTALE,
   cleStockage,
   estConforme,
   lireVerifie,
+  tailleTotale,
+  type DescriptionModele,
   type FichierModele,
   type Stockages,
 } from '../ner/modele';
@@ -23,8 +21,8 @@ import {
  * Adresse du fichier chez Hugging Face, pour la version figée. Définie ici et
  * non dans ner/modele.ts : seule la page d'installation connaît cette adresse.
  */
-export function adresseHuggingFace(fichier: FichierModele): string {
-  return `https://huggingface.co/${MODELE}/resolve/${REVISION}/${fichier.chemin}`;
+export function adresseHuggingFace(modele: DescriptionModele, fichier: FichierModele): string {
+  return `https://huggingface.co/${modele.id}/resolve/${modele.revision}/${fichier.chemin}`;
 }
 
 export type ErreurInstallation = 'reseau' | 'empreinte' | 'stockage';
@@ -37,6 +35,7 @@ export class EchecInstallation extends Error {
 }
 
 export interface OptionsInstallation {
+  modele: DescriptionModele;
   stockages: Stockages;
   telecharger?: typeof fetch;
   /** Appelée avec le nombre d'octets reçus et le total attendu. */
@@ -45,13 +44,14 @@ export interface OptionsInstallation {
 
 /** Télécharge un fichier en entier, sans jamais dépasser la taille attendue. */
 async function telechargerFichier(
+  modele: DescriptionModele,
   fichier: FichierModele,
   telecharger: typeof fetch,
   surOctets: (n: number) => void,
 ): Promise<Uint8Array<ArrayBuffer>> {
   let reponse: Response;
   try {
-    reponse = await telecharger(adresseHuggingFace(fichier), {
+    reponse = await telecharger(adresseHuggingFace(modele, fichier), {
       // Ni cookie ni adresse de provenance : Hugging Face ne reçoit que la demande du fichier.
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
@@ -92,7 +92,7 @@ async function telechargerFichier(
  * Installe le modèle. Les fichiers déjà rangés et conformes ne sont pas
  * retéléchargés. Lève `EchecInstallation` au premier problème.
  */
-export async function installerModele({ stockages, telecharger = fetch, surProgression }: OptionsInstallation): Promise<void> {
+export async function installerModele({ modele, stockages, telecharger = fetch, surProgression }: OptionsInstallation): Promise<void> {
   let stockage;
   try {
     stockage = await stockages.open(NOM_STOCKAGE);
@@ -102,20 +102,21 @@ export async function installerModele({ stockages, telecharger = fetch, surProgr
   let recus = 0;
   const avancer = (n: number) => {
     recus += n;
-    surProgression?.(recus, TAILLE_TOTALE);
+    surProgression?.(recus, total);
   };
-  for (const fichier of FICHIERS) {
-    if (await lireVerifie(stockage, fichier)) {
+  const total = tailleTotale(modele);
+  for (const fichier of modele.fichiers) {
+    if (await lireVerifie(stockage, modele, fichier)) {
       avancer(fichier.taille);
       continue;
     }
-    const octets = await telechargerFichier(fichier, telecharger, avancer);
+    const octets = await telechargerFichier(modele, fichier, telecharger, avancer);
     if (!(await estConforme(fichier, octets))) {
       throw new EchecInstallation('empreinte', fichier.chemin);
     }
     try {
       await stockage.put(
-        cleStockage(fichier),
+        cleStockage(modele, fichier),
         new Response(octets.buffer, {
           headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(fichier.taille) },
         }),
@@ -126,8 +127,8 @@ export async function installerModele({ stockages, telecharger = fetch, surProgr
   }
 }
 
-/** Supprime le modèle du stockage local. */
-export async function desinstallerModele(stockages: Stockages): Promise<void> {
+/** Supprime un modèle du stockage local. */
+export async function desinstallerModele(stockages: Stockages, modele: DescriptionModele): Promise<void> {
   const stockage = await stockages.open(NOM_STOCKAGE);
-  for (const fichier of FICHIERS) await stockage.delete(cleStockage(fichier));
+  for (const fichier of modele.fichiers) await stockage.delete(cleStockage(modele, fichier));
 }
