@@ -56,8 +56,8 @@ function AppInterieur({ detectionAvancee = false }: AppProps) {
   // Synchroniser l'attribut lang du document et le titre
   useEffect(() => {
     document.documentElement.lang = langue;
-    document.title = 'Maskita';
-  }, [langue]);
+    document.title = t('app.titreDocument');
+  }, [langue, t]);
 
   const handleFichierChoisi = useCallback(
     async (file: File) => { await uploader(file); },

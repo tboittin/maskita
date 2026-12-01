@@ -20,10 +20,25 @@ function chargerLangue(): Langue {
   } catch {
     // localStorage inaccessible
   }
-  // Détection automatique navigateur
-  if (typeof navigator !== 'undefined') {
-    const lang = navigator.language?.slice(0, 2);
-    if (lang === 'en') return 'en';
+  return langueDuNavigateur();
+}
+
+// Robots d'indexation (Googlebot, Bingbot…) : ils annoncent souvent « en-US »,
+// mais le public de Maskita est francophone. On leur sert le français.
+const ROBOT = /bot|crawl|spider|slurp|lighthouse|facebookexternalhit|embedly|preview/i;
+
+/**
+ * Langue proposée par défaut : français pour les robots et quand le
+ * navigateur n'annonce ni le français ni l'anglais ; sinon la première
+ * des deux langues que le navigateur préfère.
+ */
+export function langueDuNavigateur(): Langue {
+  if (typeof navigator === 'undefined') return 'fr';
+  if (ROBOT.test(navigator.userAgent ?? '')) return 'fr';
+  const candidates = [navigator.language, ...(navigator.languages ?? [])];
+  for (const c of candidates) {
+    const code = c?.slice(0, 2).toLowerCase();
+    if (code === 'fr' || code === 'en') return code;
   }
   return 'fr';
 }
