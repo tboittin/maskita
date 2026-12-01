@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { I18nProvider, useLangue } from './context';
+import { I18nProvider, useLangue, langueDuNavigateur } from './context';
 import App from '../App';
 
 function Temoin() {
@@ -177,5 +177,41 @@ describe('App i18n', () => {
 
     fireEvent.click(screen.getByText('Pseudonymise'));
     expect(screen.getByText('Report (.docx, .txt, .md)')).toBeInTheDocument();
+  });
+});
+describe('langueDuNavigateur', () => {
+  function simuler(ua: string, language: string, languages: string[]) {
+    Object.defineProperty(window.navigator, 'userAgent', { configurable: true, get: () => ua });
+    Object.defineProperty(window.navigator, 'language', { configurable: true, get: () => language });
+    Object.defineProperty(window.navigator, 'languages', { configurable: true, get: () => languages });
+  }
+  const NAVIGATEUR = 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36';
+  const GOOGLEBOT =
+    'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) Chrome/131.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+
+  afterEach(() => simuler(NAVIGATEUR, 'en-US', ['en-US']));
+
+  it('sert le français à Googlebot même annoncé en anglais', () => {
+    simuler(GOOGLEBOT, 'en-US', ['en-US']);
+    expect(langueDuNavigateur()).toBe('fr');
+  });
+
+  it('garde l’anglais pour un visiteur anglophone', () => {
+    simuler(NAVIGATEUR, 'en-GB', ['en-GB']);
+    expect(langueDuNavigateur()).toBe('en');
+  });
+
+  it('français par défaut si la langue est absente ou non gérée', () => {
+    simuler(NAVIGATEUR, '', []);
+    expect(langueDuNavigateur()).toBe('fr');
+    simuler(NAVIGATEUR, 'de-DE', ['de-DE']);
+    expect(langueDuNavigateur()).toBe('fr');
+  });
+
+  it('prend la première langue gérée dans la liste du navigateur', () => {
+    simuler(NAVIGATEUR, 'es-ES', ['es-ES', 'en-US', 'fr-FR']);
+    expect(langueDuNavigateur()).toBe('en');
+    simuler(NAVIGATEUR, 'de-DE', ['de-DE', 'fr-CH']);
+    expect(langueDuNavigateur()).toBe('fr');
   });
 });

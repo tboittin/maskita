@@ -1,6 +1,7 @@
 export const fr = {
   /* App */
   'app.titre': 'Maskita',
+  'app.titreDocument': "Maskita — Pseudonymiser un rapport avant de l'envoyer à une IA",
   'app.sousTitre': 'Pseudonymisation de documents — 100% dans le navigateur.',
   'app.onglet.pseudonymiser': 'Pseudonymiser',
   'app.onglet.restaurer': 'Restaurer',
