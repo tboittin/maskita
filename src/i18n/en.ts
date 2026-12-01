@@ -3,6 +3,7 @@ import type { Dictionnaire } from './fr';
 export const en: Dictionnaire = {
   /* App */
   'app.titre': 'Maskita',
+  'app.titreDocument': "Maskita — Pseudonymise a report before sending it to an AI",
   'app.sousTitre': 'Document pseudonymisation — 100% in the browser.',
   'app.onglet.pseudonymiser': 'Pseudonymise',
   'app.onglet.restaurer': 'Restore',
